@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>SKU & Barcode Generator: High-Quality SVG Export</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+    
+    <style>
+        /* General Styles: Text color set to dark gray */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            color: #333; /* Main body text color set to DARK GRAY */
+            padding: 40px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .container {
+            background-color: #ffffff;
+            padding: 30px 40px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            max-width: 600px;
+            width: 100%;
+        }
+
+        h1 {
+            color: #333; /* Heading color set to DARK GRAY */
+            text-align: center;
+            margin-bottom: 30px;
+            border-bottom: 2px solid #e0e0e0;
+            padding-bottom: 10px;
+        }
+
+        /* Logo Styling */
+        .logo-area {
+            text-align: center;
+            margin-bottom: 15px;
+        }
+        .logo-area img {
+            max-width: 100px; 
+            height: auto;
+        }
+
+        /* Input Styles */
+        label {
+            display: block;
+            margin-top: 15px;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: #333; /* Label color set to DARK GRAY */
+        }
+        input[type="text"], select {
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            width: 100%;
+            box-sizing: border-box;
+            transition: border-color 0.3s;
+        }
+
+        /* Button Style */
+        .generate-btn {
+            background-color: #007bff;
+            color: white;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-top: 25px;
+            font-size: 1em;
+            width: 100%;
+            transition: background-color 0.3s;
+        }
+        .generate-btn:hover {
+            background-color: #0056b3;
+        }
+
+        /* SKU and Barcode Display Area */
+        #result_area {
+            margin-top: 30px;
+            padding: 20px;
+            border: 2px solid #198754;
+            background-color: #e6ffed;
+            border-radius: 8px;
+            text-align: center;
+        }
+        #sku_result {
+            font-size: 1.6em;
+            font-weight: bold;
+            color: #333; /* SKU Result text color set to DARK GRAY */
+            display: block;
+            margin-top: 5px;
+            margin-bottom: 15px;
+        }
+        #barcode_canvas {
+            max-width: 90%;
+            height: 80px;
+            margin: 10px auto;
+            display: block;
+        }
+        
+        /* Export Buttons Style */
+        .export-buttons {
+            display: flex;
+            justify-content: center; 
+            gap: 10px;
+            margin-top: 20px;
+        }
+        .export-buttons button {
+            padding: 10px 30px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: opacity 0.3s;
+            background-color: #198754; 
+            color: white;
+        }
+        .export-buttons button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="logo-area">
+            <img src="https://raw.githubusercontent.com/Dida9791/negm-logo/refs/heads/main/negm%20logo.svg" alt="Company Logo">
+        </div>
+
+        <h1>Unified SKU & Barcode Generator</h1>
+        
+        <label for="year">1. Year (Example: 25 for 2025):</label>
+        <input type="text" id="year" placeholder="Enter last two digits of the year (e.g., 25)" maxlength="2">
+
+        <label for="collection">2. Collection Name (Example: Galaxy):</label>
+        <input type="text" id="collection" placeholder="Collection Name">
+
+        <label for="design">3. Design Name (Example: Nova):</label>
+        <input type="text" id="design" placeholder="Design Name">
+
+        <label for="color">4. Color Name (Example: Red or Dark Blue):</label>
+        <input type="text" id="color" placeholder="Color Name">
+
+        <label for="size">5. Select Size:</label>
+        <select id="size">
+            <option value="">-- Select Size --</option>
+            <option value="S">Small (S)</option>
+            <option value="M">Medium (M)</option>
+            <option value="L">Large (L)</option>
+            <option value="XL">X-Large (XL)</option>
+            <option value="XXL">XX-Large (XXL)</option>
+        </select>
+        
+        <button class="generate-btn" onclick="generateSKU()">Generate SKU & Barcode</button>
+
+        <div id="result_area">
+            <h3>Generated SKU:</h3>
+            <span id="sku_result">Click Generate to See Code</span>
+            <svg id="barcode_canvas"></svg>
+
+            <div class="export-buttons">
+                <button id="export_svg_btn" onclick="exportAsSVG()" disabled>Export Barcode as SVG File</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variable to track if an SKU has been generated
+        let currentSKU = '';
+
+        /**
+         * UPDATED LOGIC: Handles one word (first 3 letters) or two words 
+         * (first letter + last letter of word 1) + (first 3 letters of word 2)
+         */
+        function getCode(name) {
+            const parts = name.trim().split(/\s+/).filter(p => p.length > 0);
+            let code = '';
+
+            if (parts.length >= 2) {
+                // Logic for two or more words (e.g., "Dark Green")
+                const firstWord = parts[0].toUpperCase();
+                const secondWord = parts[1].toUpperCase();
+
+                // 1. First word: first letter + last letter (e.g., D + K)
+                if (firstWord.length >= 1) {
+                    code += firstWord[0];
+                    if (firstWord.length >= 2) {
+                        code += firstWord[firstWord.length - 1];
+                    }
+                }
+                
+                // 2. Second word: first 3 letters (e.g., GRE)
+                if (secondWord.length >= 3) {
+                    code += secondWord.substring(0, 3);
+                } else {
+                    code += secondWord; // Take all available letters
+                }
+
+            } else if (parts.length === 1) {
+                // Logic for one word (original logic: first 3 letters)
+                const word = parts[0].toUpperCase();
+                if (word.length >= 3) {
+                    code = word.substring(0, 3);
+                } else {
+                    code = word;
+                }
+            }
+            
+            return code.length > 0 ? code : null;
+        }
+
+
+        /**
+         * Dynamic SKU Generation Function
+         */
+        function generateSKU() {
+            const yearCode = document.getElementById('year').value.trim();
+            const collectionName = document.getElementById('collection').value.trim();
+            const designName = document.getElementById('design').value.trim();
+            const colorName = document.getElementById('color').value.trim();
+            const sizeCode = document.getElementById('size').value;
+            
+            const skuResultSpan = document.getElementById('sku_result');
+            const barcodeCanvas = document.getElementById('barcode_canvas');
+            const svgBtn = document.getElementById('export_svg_btn');
+            
+            const cleanedYearCode = yearCode.substring(0, 2);
+            
+            // Apply new getCode function to inputs
+            const collectionCode = getCode(collectionName);
+            const designCode = getCode(designName);
+            const colorCode = getCode(colorName);
+
+            if (cleanedYearCode && collectionCode && designCode && colorCode && sizeCode) {
+                
+                const finalSKU = `${cleanedYearCode}-${collectionCode}-${designCode}-${colorCode}-${sizeCode}`;
+                
+                skuResultSpan.textContent = finalSKU;
+                currentSKU = finalSKU; 
+
+                try {
+                    JsBarcode(barcodeCanvas, finalSKU, {
+                        format: "CODE128",
+                        displayValue: true, 
+                        margin: 10,
+                        width: 1.5,
+                        height: 50,
+                        lineColor: "#000000", // Barcode lines remain black for contrast
+                        fontOptions: "bold"
+                    });
+                    
+                    svgBtn.disabled = false;
+                } catch (e) {
+                    console.error("Barcode generation failed:", e);
+                    skuResultSpan.textContent = "SKU: " + finalSKU + " (Barcode Gen Error)";
+                    svgBtn.disabled = true;
+                }
+
+            } else {
+                skuResultSpan.textContent = "Please fill all fields and select a Size.";
+                barcodeCanvas.innerHTML = '';
+                currentSKU = '';
+                svgBtn.disabled = true;
+            }
+        }
+
+        /**
+         * EXPORT HIGH-QUALITY BARCODE ONLY AS RAW SVG FILE
+         */
+        function exportAsSVG() {
+            const svgElement = document.getElementById('barcode_canvas');
+            
+            if (!currentSKU || svgElement.children.length === 0) {
+                alert("Please generate a valid Barcode first.");
+                return;
+            }
+
+            // 1. Serialize the SVG element into an XML string
+            const svgString = new XMLSerializer().serializeToString(svgElement);
+
+            // 2. Create a Blob (Binary Large Object) from the SVG string
+            const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+
+            // 3. Create a download link and trigger the download
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            
+            link.href = url;
+            link.download = currentSKU + '_barcode.svg';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        }
+    </script>
+
+</body>
+</html>
